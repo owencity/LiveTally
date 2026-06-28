@@ -2,6 +2,7 @@
 
 > [voting-system-rfc.md](docs/voting-system-rfc.md) 의 **5.5 단계적 도입 1단계**를 구현한다.
 > 의도적으로 **단순한 RDBMS-only** 버전 — 부하 테스트로 읽기 병목을 *실증*하기 위함. (Redis·Kafka·SSE는 2·3단계)
+> 일부러 뺀 것 ↔ 그래도 지킨 정합성의 근거는 [docs/architecture.md](docs/architecture.md) §5~6 참고.
 
 ---
 
@@ -106,32 +107,6 @@ erDiagram
 | **vote_count** | candidate_id | bigint | **PK, FK→candidate.id** |
 | | count | bigint | 집계값, 기본 0 |
 | | updated_at | timestamptz | 마지막 집계 시각 |
-
----
-
-## "이렇게 단순해도 되나?" — 의도된 단순함의 근거
-
-RFC **6번 데이터 모델을 그대로** 쓰라는 지시가 있고, 1단계의 목적은 *기능 완성도*가 아니라 **병목 실증**이다. 그래서 의도적으로 뺀 것과, 그럼에도 최소한으로 지킨 것을 구분한다.
-
-### 일부러 뺀 것 (단순함은 버그가 아니라 전략)
-| 생략 | 이유 |
-|---|---|
-| `user`/`member` 테이블, 인증 | RFC Non-Goals. `ticket.user_id`는 외부 식별자로만 취급 |
-| `payment`/결제 상세 | RFC 5.2 "결제 채널 추상화 — 성공→티켓 발급으로 수렴". 1단계는 티켓이 이미 발급됐다고 가정 |
-| 후보 메타(프로필/소속/이미지) | 집계·투표 경로와 무관. `name`만 |
-| 카운터 동기 증가 컬럼 | RFC 5.3 **금지**: `UPDATE candidate SET count=count+1` 단일행 락 직렬화 → 핫키 병목. 그래서 append-only + 비동기 집계 |
-| 파티셔닝·샤딩 카운터 | RFC 5.3 *옵션*. 2·3단계에서 측정 후 도입 |
-
-### 그래도 반드시 지킨 정합성 장치 (RFC "삼중 안전망" 5.2)
-1. **멱등성 키** `vote.idempotency_key UNIQUE` — 중복 요청 1회만 반영 (5.1)
-2. **원자적 티켓 차감** `UPDATE ticket SET status='used' WHERE id=? AND status='unused'` → 영향행 1 검증 (0이면 거부)
-3. **티켓 유니크** `vote.ticket_id UNIQUE` — 위 둘을 DB 레벨에서 한 번 더 봉인
-
-> 즉 "단순"하지만 **정합성은 타협 안 함**(NFR: 투표·티켓 = 강한 정합성). 단순한 건 *읽기 경로와 확장 장치*뿐.
-
-### 1단계에서 일부러 남겨둔 병목 (이게 핵심)
-- **읽기(라이브 순위)는 캐시 없이 RDB를 직접 조회** → 폴링 부하가 그대로 DB로 → 부하 테스트에서 커넥션풀 포화/지연 폭증을 **측정**한다.
-- 측정값 → 2단계(Redis 캐시) 도입 근거. 이 "증상→측정→진단→처방→재측정" 기록이 9번 부록(블로그)의 서사.
 
 ---
 
