@@ -1,0 +1,10 @@
+.git
+.gradle
+build
+**/build
+frontend
+load-test
+docs
+*.md
+.idea
+.vscode

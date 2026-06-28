@@ -1,0 +1,49 @@
+### Live Tally API — 수동 검증 (VS Code REST Client)
+@base = http://localhost:8080
+
+### 1. 회원가입 (무료 티켓 10장 자동 지급)
+# @name signup
+POST {{base}}/api/v1/auth/signup
+Content-Type: application/json
+
+{ "email": "demo@test.local", "password": "password123", "nickname": "데모" }
+
+### 2. 로그인
+# @name login
+POST {{base}}/api/v1/auth/login
+Content-Type: application/json
+
+{ "email": "demo@test.local", "password": "password123" }
+
+@token = {{login.response.body.accessToken}}
+
+### 3. 내 티켓 잔량
+GET {{base}}/api/v1/tickets/me
+Authorization: Bearer {{token}}
+
+### 4. 후보 목록 (공개)
+GET {{base}}/api/v1/candidates
+
+### 5. 투표 (멱등성 키 포함) — 첫 호출 201 CREATED
+POST {{base}}/api/v1/votes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "candidateId": 1, "idempotencyKey": "11111111-1111-1111-1111-111111111111" }
+
+### 6. 같은 멱등성 키 재요청 — 200 DUPLICATE (티켓 추가 소모 없음)
+POST {{base}}/api/v1/votes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "candidateId": 1, "idempotencyKey": "11111111-1111-1111-1111-111111111111" }
+
+### 7. 라이브 순위 (공개, 집계 주기 ~2s 후 반영)
+GET {{base}}/api/v1/ranking
+
+### 8. (개발용) 티켓 1000장 추가 지급
+POST {{base}}/api/v1/dev/tickets?count=1000
+Authorization: Bearer {{token}}
+
+### 9. 관측: Prometheus 메트릭
+GET {{base}}/actuator/prometheus

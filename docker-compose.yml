@@ -1,0 +1,60 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: livetally-postgres
+    environment:
+      POSTGRES_DB: livetally
+      POSTGRES_USER: livetally
+      POSTGRES_PASSWORD: livetally
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U livetally -d livetally"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    container_name: livetally-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: livetally
+      DB_USER: livetally
+      DB_PASSWORD: livetally
+      # 1단계 병목 실증 다이얼: 작은 풀로 포화를 관찰 (부하 테스트에서 조절)
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-20}
+      APP_JWT_SECRET: ${APP_JWT_SECRET:-dev-only-secret-please-override-with-a-long-random-256bit-value-0123456789}
+    ports:
+      - "8080:8080"
+
+  # --- 관측(선택): docker compose --profile monitoring up ---
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: livetally-prometheus
+    profiles: ["monitoring"]
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: livetally-grafana
+    profiles: ["monitoring"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+
+volumes:
+  pgdata:
