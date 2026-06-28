@@ -1,8 +1,8 @@
 # Live Tally — 실시간 투표 시스템 (Phase 1: RDBMS-only)
 
-> [voting-system-rfc.md](docs/voting-system-rfc.md) 의 **5.5 단계적 도입 1단계**를 구현한다.
-> 의도적으로 **단순한 RDBMS-only** 버전 — 부하 테스트로 읽기 병목을 *실증*하기 위함. (Redis·Kafka·SSE는 2·3단계)
-> 일부러 뺀 것 ↔ 그래도 지킨 정합성의 근거는 [docs/architecture.md](docs/architecture.md) §5~6 참고.
+대규모 실시간 투표·집계 백엔드. 단계적 도입의 **1단계(RDBMS-only)** 를 구현한 버전.
+
+> 문서: [설계 RFC](docs/voting-system-rfc.md) · [아키텍처 & 핵심 로직](docs/architecture.md)
 
 ---
 
@@ -23,7 +23,24 @@
 | API 문서 | springdoc-openapi (Swagger UI) | 수동 검증 |
 | 보일러플레이트 | Lombok | |
 
-> **2·3단계로 미룬 것 (RFC 5.5 지시):** Redis(멱등성 SETNX·집계 캐시·Pub/Sub), Kafka(접수 버퍼), SSE(읽기 푸시).
+> **2·3단계 예정:** Redis(멱등성·집계 캐시·Pub/Sub), Kafka(접수 버퍼), SSE(읽기 푸시).
+
+---
+
+## 패키지 구조
+
+기능(feature)별로 묶고, 각 기능 안은 `controller / service / repository / domain / dto` 계층으로 나눴다.
+
+```
+com.mnetplus.livetally
+├─ global/      공통 — JWT 보안 · 전역 에러 처리 · QueryDSL 설정
+├─ member/      회원·인증 (가입 시 무료 티켓 지급)
+├─ ticket/      투표권 — 원자적 차감
+├─ candidate/   후보 (20명)
+└─ vote/        투표·집계·순위 (시스템의 심장)
+```
+
+> 전체 트리와 각 클래스 역할 → [docs/architecture.md](docs/architecture.md) §1
 
 ---
 
